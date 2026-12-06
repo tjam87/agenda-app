@@ -17,6 +17,10 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import com.google.mlkit.vision.barcode.common.Barcode;
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions;
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
+
 import org.json.JSONObject;
 
 import java.lang.ref.WeakReference;
@@ -125,6 +129,20 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void installUpdate() {
             runOnUiThread(() -> Updater.install(MainActivity.this, MainActivity.this::js));
+        }
+
+        /** Opens Google's QR scanner (no camera permission needed) and hands the text to the page. */
+        @JavascriptInterface
+        public void scanQr() {
+            runOnUiThread(() -> {
+                GmsBarcodeScannerOptions opts = new GmsBarcodeScannerOptions.Builder()
+                        .setBarcodeFormats(Barcode.FORMAT_QR_CODE).build();
+                GmsBarcodeScanning.getClient(MainActivity.this, opts).startScan()
+                        .addOnSuccessListener(b -> js("window.onQr&&window.onQr(" + JSONObject.quote(
+                                b.getRawValue() == null ? "" : b.getRawValue()) + ")"))
+                        .addOnCanceledListener(() -> js("window.onQr&&window.onQr('')"))
+                        .addOnFailureListener(e -> js("window.onQrError&&window.onQrError()"));
+            });
         }
 
         @JavascriptInterface
