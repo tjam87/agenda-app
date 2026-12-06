@@ -2,6 +2,9 @@ plugins {
     id 'com.android.application'
 }
 
+// Each GitHub build gets the next number, so the app can tell when a newer APK exists.
+def buildNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+
 android {
     namespace 'pt.agenda.app'
     compileSdk 34
@@ -10,8 +13,8 @@ android {
         applicationId 'pt.agenda.app'
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        versionCode buildNumber
+        versionName "1.0.${buildNumber}"
     }
 
     signingConfigs {
