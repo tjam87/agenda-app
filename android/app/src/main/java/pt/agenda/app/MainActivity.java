@@ -6,6 +6,7 @@ import android.app.AlarmManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -18,15 +19,24 @@ import android.webkit.WebViewClient;
 
 import org.json.JSONObject;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 
 public class MainActivity extends Activity {
     private static final int VOICE = 41;
+    private static WeakReference<MainActivity> current;
     private WebView web;
+
+    /** Runs code in the page of the open window, if there is one. */
+    static void toJs(String code) {
+        MainActivity a = current == null ? null : current.get();
+        if (a != null) a.js(code);
+    }
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        current = new WeakReference<>(this);
         Alarms.ensureChannel(this);
         web = new WebView(this);
         WebSettings s = web.getSettings();
@@ -52,8 +62,14 @@ public class MainActivity extends Activity {
         web.saveState(out);
     }
 
-    private void js(String code) {
+    void js(String code) {
         runOnUiThread(() -> web.evaluateJavascript(code, null));
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        js("window.applyTheme&&window.applyTheme()");
     }
 
     @Override
@@ -94,6 +110,27 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setAlarms(String json) {
             Alarms.replaceAll(MainActivity.this, json);
+        }
+
+        @JavascriptInterface
+        public String version() {
+            return Updater.currentName(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void checkUpdate() {
+            Updater.check(MainActivity.this, MainActivity.this::js);
+        }
+
+        @JavascriptInterface
+        public void installUpdate() {
+            runOnUiThread(() -> Updater.install(MainActivity.this, MainActivity.this::js));
+        }
+
+        @JavascriptInterface
+        public boolean isNight() {
+            return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                    == Configuration.UI_MODE_NIGHT_YES;
         }
 
         @JavascriptInterface
