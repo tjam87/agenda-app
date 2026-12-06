@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- planner page -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M34,30h40a4,4 0,0 1,4 4v42a4,4 0,0 1,-4 4h-40a4,4 0,0 1,-4 -4v-42a4,4 0,0 1,4 -4z" />
+    <!-- header strip -->
+    <path android:fillColor="#FF16213A" android:pathData="M30,34a4,4 0,0 1,4 -4h40a4,4 0,0 1,4 4v8h-48z" />
+    <!-- day marks -->
+    <path android:fillColor="#FFD9DDE7" android:pathData="M36,48h8v7h-8zM50,48h8v7h-8zM64,48h8v7h-8zM36,61h8v7h-8zM64,61h8v7h-8z" />
+    <path android:fillColor="#FFFFD84A" android:pathData="M50,61h8v7h-8z" />
+    <!-- ribbon bookmark -->
+    <path android:fillColor="#FFE8432A" android:pathData="M66,26h8v28l-4,-4l-4,4z" />
+</vector>
