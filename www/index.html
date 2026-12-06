@@ -296,7 +296,7 @@ mic.addEventListener('click',()=>{
 
 /* ---------- rendering ---------- */
 function fmtDay(s){const t=T();if(s===t)return'hoje';if(s===ymd(add(pd(t),1)))return'amanhã';if(s===ymd(add(pd(t),-1)))return'ontem';const d=pd(s);return DS[d.getDay()]+', '+d.getDate()+' '+MES[d.getMonth()].slice(0,3)}
-function item(k,s,late){const c=CATS[k.c]||CATS.pessoal,dn=isDone(k,s);const meta=[c[0]];if(late)meta.unshift(fmtDay(s));if(k.r>=0&&k.h)meta.push('lembrete '+RL[k.r]);if(k.p!=='n')meta.push(REP[k.p]);
+function item(k,s,late){const c=CATS[k.c]||CATS.pessoal,dn=isDone(k,s);const meta=[c[0]];if(late)meta.unshift(fmtDay(s));if(k.fx&&k.h&&awayFromPT)meta.push('hora de Portugal');if(k.r>=0&&k.h)meta.push('lembrete '+RL[k.r]);if(k.p!=='n')meta.push(REP[k.p]);
   return`<li class="task${dn?' dn':''}${late?' late':''}" style="--c:${c[1]}"><button class="ck" data-ck="${esc(k.id)}" data-s="${s}" aria-label="${dn?'Desmarcar':'Concluir'}"><span>${dn?'✓':''}</span></button><button class="tx" data-ed="${esc(k.id)}"><span class="tt">${esc(k.t)}</span><span class="meta">${esc(meta.join(' · '))}</span></button><span class="hr">${esc(k.h||'')}</span></li>`}
 function dayList(s){const L=on(s);let h='';
   if(s===T()){const o=overdue();if(o.length)h+=`<h3>Atrasadas</h3><ul class="list">${o.map(k=>item(k,k.d,1)).join('')}</ul>`}
@@ -359,8 +359,13 @@ window.handleBack=()=>{if(dlg.open){dlg.close();return true}if($('#sdlg').open){
 let tt;function toast(msg,btn,fn,ring){const el=$('#toast');$('#tmsg').textContent=msg;const b=$('#tbtn');b.hidden=!btn;b.textContent=btn||'';b.onclick=()=>{el.hidden=true;fn&&fn()};el.classList.toggle('ring',!!ring);el.hidden=false;clearTimeout(tt);tt=setTimeout(()=>el.hidden=true,ring?30000:5000)}
 
 /* ---------- reminders ---------- */
+/* FC Porto games are in Portugal time: their reminders follow Lisbon's clock even if the device is set to another time zone */
+const LISF=(()=>{try{return new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Lisbon',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}catch(e){return null}})();
+function lisbonAt(s,H,M){const[y,mo,d]=s.split('-').map(Number),want=Date.UTC(y,mo-1,d,H,M);if(!LISF){const x=pd(s);x.setHours(H,M,0,0);return x.getTime()}
+  let t=want;for(let i=0;i<3;i++){const p={};for(const x of LISF.formatToParts(new Date(t)))p[x.type]=+x.value;t+=want-Date.UTC(p.year,p.month-1,p.day,p.hour%24,p.minute)}return t}
+const awayFromPT=(()=>{try{const z=Intl.DateTimeFormat().resolvedOptions().timeZone;return!!z&&z!=='Europe/Lisbon'&&z!=='Atlantic/Madeira'}catch(e){return false}})();
 function alarmsAhead(days){const out=[],now=Date.now(),t=pd(T());
-  for(let i=-1;i<=days&&out.length<400;i++){const s=ymd(add(t,i));for(const k of on(s)){if(!k.h||k.r<0||isDone(k,s))continue;const[H,M]=k.h.split(':').map(Number),d=pd(s);d.setHours(H,M,0,0);const at=d.getTime()-k.r*6e4;
+  for(let i=-1;i<=days&&out.length<400;i++){const s=ymd(add(t,i));for(const k of on(s)){if(!k.h||k.r<0||isDone(k,s))continue;const[H,M]=k.h.split(':').map(Number),d=pd(s);d.setHours(H,M,0,0);const at=(k.fx?lisbonAt(s,H,M):d.getTime())-k.r*6e4;
     if(at>now-6e4)out.push({id:hash(k.id+s),at,title:k.t,body:(s===T()?'Hoje':fmtDay(s).replace(/^./,c=>c.toUpperCase()))+' às '+k.h+(k.r?' · daqui a '+RL[k.r].replace(' antes',''):''),key:k.id+'|'+s})}}
   return out}
 function hash(s){let h=7;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)%2000000000}
