@@ -31,6 +31,20 @@ h1{margin:0;font-size:34px;line-height:1.05;letter-spacing:-.02em;font-weight:80
 .upd button:disabled{opacity:.7}
 .ver{font-size:13px;color:var(--soft);text-align:center;margin:28px 0 0}
 @media(max-width:420px){.today{display:none}}
+.sy{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--paper);display:grid;place-items:center;position:relative;padding:0}
+.sy svg{width:21px;height:21px}
+.sy i{position:absolute;right:4px;bottom:5px;width:11px;height:11px;border-radius:50%;background:var(--soft);border:2px solid var(--paper)}
+.sy[data-s=ok] i{background:var(--ok)}
+.sy[data-s=err] i{background:var(--red)}
+.sy[data-s=busy] i{background:var(--yel)}
+.sy[data-s=off] i{display:none}
+#sdlg p{margin:0 0 12px;color:var(--soft);font-size:15px}
+.sbtn{width:100%;min-height:50px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:700}
+.srow{display:flex;gap:8px;margin-bottom:12px}
+.srow input{flex:1;width:100%;min-height:50px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--paper);color:var(--ink);font:600 17px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.05em;text-transform:uppercase}
+.srow button{flex:none;min-height:50px;border:1px solid var(--line);border-radius:12px;background:none;padding:0 16px;font-weight:700}
+#sdlg .sor{margin:18px 0 8px}
+.sdel{border:0;background:none;color:var(--red);font-weight:600;min-height:44px;padding:0}
 .add{margin:14px 0 6px;background:var(--paper);border-radius:18px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
 .add input{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--bg);font-size:16px}
 .mic{width:64px;height:64px;border-radius:50%;border:0;background:var(--red);color:#fff;display:grid;place-items:center;box-shadow:0 3px 0 color-mix(in srgb,var(--red) 60%,#000)}
@@ -112,7 +126,7 @@ dialog h2{margin:0 0 12px;font-size:22px}
 </style>
 </head>
 <body>
-<header><h1>Agenda</h1><div class="hd"><div class="today" id="today"></div><button class="thm" id="thm" type="button"></button></div></header>
+<header><h1>Agenda</h1><div class="hd"><div class="today" id="today"></div><button class="sy" id="syncb" type="button" data-s="off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.5 9.6 4.5 4.5 0 0 0 7 18.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><i></i></button><button class="thm" id="thm" type="button"></button></div></header>
 <div class="upd" id="upd" hidden><span id="updmsg"></span><button id="updbtn" type="button">Atualizar</button></div>
 
 <form class="add" id="addf" autocomplete="off">
@@ -129,7 +143,14 @@ dialog h2{margin:0 0 12px;font-size:22px}
 </nav>
 
 <main id="main"></main>
-<p class="ver" id="ver"></p>
+<p class="ver" id="sline"></p>
+<p class="ver" id="ver" style="margin-top:4px"></p>
+
+<dialog id="sdlg">
+  <h2>Sincronizar</h2>
+  <div id="sbody"></div>
+  <div class="acts"><button type="button" class="pri" id="sx">Fechar</button></div>
+</dialog>
 
 <dialog id="dlg">
   <form method="dialog" id="ef">
@@ -192,7 +213,18 @@ function occurs(k,s){if(s<k.d)return false;if(k.p==='n')return s===k.d;if(k.p===
 const isDone=(k,s)=>k.done.includes(s);
 const on=s=>tasks.filter(k=>occurs(k,s)).sort((a,b)=>(a.h||'99').localeCompare(b.h||'99'));
 const overdue=()=>tasks.filter(k=>k.p==='n'&&k.d<T()&&!isDone(k,k.d)).sort((a,b)=>a.d.localeCompare(b.d));
-function save(){store.set('tasks',tasks);syncAlarms();render()}
+/* change tracking for sync: every edited task gets u=time, every deleted id a tombstone in gone */
+let gone=store.get('gone',{});
+const st=o=>JSON.stringify(o,Object.keys(o).sort());
+const sig=k=>{const{u,...r}=k;return st(r)};
+let snap=new Map(tasks.map(k=>[k.id,sig(k)]));
+function stamp(){const now=Date.now(),ids=new Set();
+  for(const k of tasks){ids.add(k.id);if(snap.get(k.id)!==sig(k))k.u=now;delete gone[k.id]}
+  for(const id of snap.keys())if(!ids.has(id))gone[id]=now;
+  for(const id in gone)if(now-gone[id]>90*864e5)delete gone[id];
+  snap=new Map(tasks.map(k=>[k.id,sig(k)]))}
+function persist(){store.set('tasks',tasks);store.set('gone',gone)}
+function save(){stamp();persist();syncAlarms();render();queueSync()}
 
 /* ---------- voice text parser (pt-PT) ---------- */
 const NUM={um:1,uma:1,dois:2,duas:2,'três':3,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,treze:13,catorze:14,quinze:15,vinte:20,trinta:30,meia:30};
@@ -316,7 +348,7 @@ $('#ef').addEventListener('submit',e=>{e.preventDefault();const t=$('#e-t').valu
   const k=tasks.find(x=>x.id===eid);if(k){Object.assign(k,v);delete k.ex}else tasks.push({id:Date.now().toString(36),done:[],...v});dlg.close();save()});
 $('#e-x').addEventListener('click',()=>dlg.close());
 $('#e-del').addEventListener('click',()=>{const i=tasks.findIndex(x=>x.id===eid);if(i<0)return;const k=tasks[i];tasks.splice(i,1);dlg.close();save();toast('Apagada: '+k.t,'Anular',()=>{tasks.splice(i,0,k);save()})});
-window.handleBack=()=>{if(dlg.open){dlg.close();return true}if(view!=='mes'){view='mes';render();return true}return false};
+window.handleBack=()=>{if(dlg.open){dlg.close();return true}if($('#sdlg').open){$('#sdlg').close();return true}if(view!=='mes'){view='mes';render();return true}return false};
 
 /* ---------- toast ---------- */
 let tt;function toast(msg,btn,fn,ring){const el=$('#toast');$('#tmsg').textContent=msg;const b=$('#tbtn');b.hidden=!btn;b.textContent=btn||'';b.onclick=()=>{el.hidden=true;fn&&fn()};el.classList.toggle('ring',!!ring);el.hidden=false;clearTimeout(tt);tt=setTimeout(()=>el.hidden=true,ring?30000:5000)}
@@ -359,7 +391,59 @@ function checkUpdate(){if(!isApp||!Android.checkUpdate||Date.now()-lastCheck<36e
 if(isApp&&Android.version){try{$('#ver').textContent='Agenda · versão '+Android.version()}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(theme==='auto')applyTheme();checkUpdate()}});
 
-render();syncAlarms();tick();checkUpdate();
+/* ---------- sync between devices (Supabase, keyed by a secret code) ---------- */
+const SB='https://pncoxugupmlcxlrtykrk.supabase.co',SK='sb_publishable_8t-66ZCNLYrTD7Mgqk1ZMA_TWoQ3zvH';
+const AL='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+let sc=store.get('sync',null),sst=sc?'busy':'off',slast=0,busy=false,again=false,sq;
+const fmtCode=c=>c.match(/.{4}/g).join('-');
+function newCode(){const a=new Uint8Array(16);crypto.getRandomValues(a);return[...a].map(x=>AL[x&31]).join('')}
+async function rpc(fn,body){const ac=new AbortController(),to=setTimeout(()=>ac.abort(),15000);
+  try{const r=await fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SK,'Content-Type':'application/json'},body:JSON.stringify(body),signal:ac.signal});if(!r.ok)throw new Error('http '+r.status);return await r.json()}finally{clearTimeout(to)}}
+const canon=(ts,g)=>JSON.stringify([[...ts].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).map(st),Object.keys(g).sort().map(k=>[k,g[k]])]);
+function mergeIn(rd){const g={...gone};for(const[k,v]of Object.entries(rd.gone||{}))if(!(g[k]>=v))g[k]=v;
+  const m=new Map(tasks.map(k=>[k.id,k]));for(const k of rd.tasks||[]){const o=m.get(k.id);if(!o||(k.u||0)>(o.u||0))m.set(k.id,k)}
+  const out=[...m.values()].filter(k=>!(g[k.id]>=(k.u||0))),before=canon(tasks,gone);
+  if(canon(out,g)===before)return;
+  tasks=out;gone=g;persist();snap=new Map(tasks.map(k=>[k.id,sig(k)]));syncAlarms();render()}
+async function sync(){if(!sc)return;if(busy){again=true;return}busy=true;setS('busy');let ok=false;
+  try{for(let i=0;i<5&&!ok;i++){const r=await rpc('agenda_get',{p_code:sc.code});if(!sc)break;
+      const rd=r&&r.data?r.data:{tasks:[],gone:{}},rev=r?r.rev:0;mergeIn(rd);
+      if(canon(tasks,gone)===canon(rd.tasks||[],rd.gone||{})){ok=true;break}
+      const p=await rpc('agenda_put',{p_code:sc.code,p_data:{tasks,gone},p_rev:rev});ok=!!(p&&p.ok)}
+  }catch(e){}
+  busy=false;if(sc){if(ok)slast=Date.now();setS(ok?'ok':'err')}
+  if(again){again=false;sync()}}
+function queueSync(){if(!sc)return;clearTimeout(sq);sq=setTimeout(sync,1200)}
+const hm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
+function sText(){return sst==='off'?'Sincronização desligada':sst==='busy'?'A sincronizar…':sst==='ok'?'Sincronizado às '+hm(slast):'Sem ligação. Tenta de novo quando tiveres internet.'}
+function setS(s){sst=s;const b=$('#syncb');b.dataset.s=s;b.setAttribute('aria-label','Sincronizar: '+sText());$('#sline').textContent=sc?sText():'';const m=$('#smeta');if(m)m.textContent=sText()}
+function sRender(){const B=$('#sbody');
+  if(!sc){B.innerHTML=`<p>Liga o telemóvel e o computador à mesma agenda: as tarefas ficam iguais nos dois.</p>
+    <button type="button" class="sbtn" data-sy="new">Criar código de sincronização</button>
+    <p class="sor">Já criaste um código noutro aparelho? Escreve-o aqui:</p>
+    <div class="srow"><input id="scode" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código de sincronização"><button type="button" data-sy="join">Ligar</button></div>`;return}
+  B.innerHTML=`<p>Este aparelho está ligado. No outro aparelho, toca na nuvem e escreve este código:</p>
+    <div class="srow"><input id="scur" readonly value="${fmtCode(sc.code)}" aria-label="O teu código"><button type="button" data-sy="copy">Copiar</button></div>
+    <p id="smeta">${esc(sText())}</p>
+    <p>Guarda este código num sítio seguro: quem o tiver vê as tuas tarefas.</p>
+    <button type="button" class="sdel" data-sy="off">Desligar este aparelho</button>`}
+$('#syncb').addEventListener('click',()=>{sRender();const d=$('#sdlg');try{d.showModal()}catch(e){d.setAttribute('open','')}});
+$('#sx').addEventListener('click',()=>$('#sdlg').close());
+$('#sbody').addEventListener('click',async e=>{const b=e.target.closest('[data-sy]');if(!b)return;const a=b.dataset.sy;
+  if(a==='new'){sc={code:newCode()};store.set('sync',sc);sRender();await sync();if(sst==='err')toast('Sem ligação. O código fica guardado e sincroniza quando houver internet.')}
+  else if(a==='join'){const c=$('#scode').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==16){toast('O código tem 16 letras e números.');return}
+    b.disabled=true;b.textContent='…';let r;try{r=await rpc('agenda_get',{p_code:c})}catch(err){b.disabled=false;b.textContent='Ligar';toast('Sem ligação à internet. Tenta outra vez.');return}
+    if(!r){b.disabled=false;b.textContent='Ligar';toast('Código não encontrado. Confirma as letras.');return}
+    if(tasks.every(k=>k.ex)){tasks=[];persist();snap=new Map()}
+    sc={code:c};store.set('sync',sc);sRender();await sync();toast('Ligado. As tarefas estão juntas.')}
+  else if(a==='copy'){const i=$('#scur');let ok=false;try{await navigator.clipboard.writeText(i.value);ok=true}catch(err){try{i.select();ok=document.execCommand('copy')}catch(e2){}}toast(ok?'Código copiado':'Seleciona o código e copia-o à mão.')}
+  else if(a==='off'){sc=null;store.set('sync',null);setS('off');sRender();toast('Este aparelho deixou de sincronizar. As tarefas ficam cá.')}});
+setInterval(()=>{if(sc&&!document.hidden)sync()},60000);
+window.addEventListener('online',()=>sync());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+setS(sst);
+
+render();syncAlarms();tick();checkUpdate();sync();
 }
 </script>
 </body>
