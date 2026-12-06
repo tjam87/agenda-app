@@ -44,6 +44,9 @@ h1{margin:0;font-size:34px;line-height:1.05;letter-spacing:-.02em;font-weight:80
 .srow input{flex:1;width:100%;min-height:50px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--paper);color:var(--ink);font:600 17px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.05em;text-transform:uppercase}
 .srow button{flex:none;min-height:50px;border:1px solid var(--line);border-radius:12px;background:none;padding:0 16px;font-weight:700}
 #sdlg .sor{margin:18px 0 8px}
+.sbtn.alt{background:none;color:var(--ink);border:1px solid var(--line)}
+.qr{width:min(240px,70vw);margin:4px auto 14px;border-radius:12px;overflow:hidden}
+.qr svg{display:block;width:100%;height:auto}
 .sdel{border:0;background:none;color:var(--red);font-weight:600;min-height:44px;padding:0}
 .add{margin:14px 0 6px;background:var(--paper);border-radius:18px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
 .add input{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--bg);font-size:16px}
@@ -391,6 +394,49 @@ function checkUpdate(){if(!isApp||!Android.checkUpdate||Date.now()-lastCheck<36e
 if(isApp&&Android.version){try{$('#ver').textContent='Agenda · versão '+Android.version()}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(theme==='auto')applyTheme();checkUpdate()}});
 
+/* ---------- QR code (byte mode, error level M, versions 1-10) -> SVG ---------- */
+function qrSvg(text){
+  const data=[...new TextEncoder().encode(text)],ECC=[0,10,16,26,18,24,16,18,22,22,26],NB=[0,1,1,1,2,2,4,4,4,5,5];
+  const raw=v=>{let r=(16*v+128)*v+64;if(v>=2){const a=Math.floor(v/7)+2;r-=(25*a-10)*a-55;if(v>=7)r-=36}return r};
+  const cap=v=>Math.floor(raw(v)/8)-ECC[v]*NB[v];
+  let ver=1;while(ver<10&&12+data.length*8>cap(ver)*8)ver++;
+  const bits=[],put=(v,n)=>{for(let i=n-1;i>=0;i--)bits.push(v>>>i&1)};
+  put(4,4);put(data.length,8);data.forEach(b=>put(b,8));
+  const cb=cap(ver)*8;put(0,Math.min(4,cb-bits.length));put(0,(8-bits.length%8)%8);
+  for(let p=0xEC;bits.length<cb;p^=0xEC^0x11)put(p,8);
+  const cw=[];for(let i=0;i<bits.length;i+=8)cw.push(parseInt(bits.slice(i,i+8).join(''),2));
+  const mul=(x,y)=>{let z=0;for(let i=7;i>=0;i--){z=(z<<1)^((z>>>7)*0x11D);z^=((y>>>i)&1)*x}return z};
+  const deg=ECC[ver],div=Array(deg).fill(0);div[deg-1]=1;let root=1;
+  for(let i=0;i<deg;i++){for(let j=0;j<deg;j++){div[j]=mul(div[j],root);if(j+1<deg)div[j]^=div[j+1]}root=mul(root,2)}
+  const rem=d=>{const r=Array(deg).fill(0);for(const b of d){const f=b^r.shift();r.push(0);div.forEach((c,i)=>r[i]^=mul(c,f))}return r};
+  const nb=NB[ver],rc=Math.floor(raw(ver)/8),ns=nb-rc%nb,sl=Math.floor(rc/nb),blocks=[];
+  for(let i=0,k=0;i<nb;i++){const d=cw.slice(k,k+sl-deg+(i<ns?0:1));k+=d.length;const e=rem(d);if(i<ns)d.push(0);blocks.push(d.concat(e))}
+  const all=[];for(let i=0;i<blocks[0].length;i++)blocks.forEach((b,j)=>{if(i!==sl-deg||j>=ns)all.push(b[i])});
+  const N=ver*4+17,M=[...Array(N)].map(()=>Array(N).fill(false)),F=[...Array(N)].map(()=>Array(N).fill(false));
+  const set=(x,y,d)=>{M[y][x]=d;F[y][x]=true};
+  for(let i=0;i<N;i++){set(6,i,i%2===0);set(i,6,i%2===0)}
+  for(const[cx,cy]of[[3,3],[N-4,3],[3,N-4]])for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){const x=cx+dx,y=cy+dy,d=Math.max(Math.abs(dx),Math.abs(dy));if(x>=0&&x<N&&y>=0&&y<N)set(x,y,d!==2&&d!==4)}
+  if(ver>1){const na=Math.floor(ver/7)+2,step=Math.ceil((ver*4+4)/(na*2-2))*2,ps=[6];for(let p=N-7;ps.length<na;p-=step)ps.splice(1,0,p);
+    ps.forEach((x,i)=>ps.forEach((y,j)=>{if((i===0&&j===0)||(i===0&&j===na-1)||(i===na-1&&j===0))return;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)set(x+dx,y+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1)}))}
+  const fmt=mask=>{let r=mask;for(let i=0;i<10;i++)r=(r<<1)^((r>>>9)*0x537);const b=((mask<<10)|r)^0x5412,g=i=>(b>>>i&1)===1;
+    for(let i=0;i<=5;i++)set(8,i,g(i));set(8,7,g(6));set(8,8,g(7));set(7,8,g(8));for(let i=9;i<15;i++)set(14-i,8,g(i));
+    for(let i=0;i<8;i++)set(N-1-i,8,g(i));for(let i=8;i<15;i++)set(8,N-15+i,g(i));set(8,N-8,true)};
+  fmt(0);
+  if(ver>=7){let r=ver;for(let i=0;i<12;i++)r=(r<<1)^((r>>>11)*0x1F25);const b=ver<<12|r;for(let i=0;i<18;i++){const d=(b>>>i&1)===1,a=N-11+i%3,c=Math.floor(i/3);set(a,c,d);set(c,a,d)}}
+  let bi=0;for(let right=N-1;right>=1;right-=2){if(right===6)right=5;for(let v=0;v<N;v++)for(let j=0;j<2;j++){const x=right-j,y=((right+1)&2)===0?N-1-v:v;
+    if(!F[y][x]&&bi<all.length*8){M[y][x]=(all[bi>>>3]>>>(7-(bi&7))&1)===1;bi++}}}
+  const inv=[(x,y)=>(x+y)%2===0,(x,y)=>y%2===0,(x,y)=>x%3===0,(x,y)=>(x+y)%3===0,(x,y)=>(Math.floor(x/3)+Math.floor(y/2))%2===0,(x,y)=>x*y%2+x*y%3===0,(x,y)=>(x*y%2+x*y%3)%2===0,(x,y)=>((x+y)%2+x*y%3)%2===0];
+  const flip=m=>{for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(!F[y][x]&&inv[m](x,y))M[y][x]=!M[y][x]};
+  const score=()=>{let p=0,dark=0;for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(M[y][x])dark++;
+      if(x<N-1&&y<N-1&&M[y][x]===M[y][x+1]&&M[y][x]===M[y+1][x]&&M[y][x]===M[y+1][x+1])p+=3}
+    for(let a=0;a<N;a++)for(const row of[0,1]){let run=1;for(let b=1;b<=N;b++){const c=b<N&&(row?M[a][b]===M[a][b-1]:M[b][a]===M[b-1][a]);if(c)run++;else{if(run>=5)p+=run-2;run=1}}}
+    return p+Math.floor(Math.abs(dark*20-N*N*10)/(N*N))*10};
+  let best=0,bs=1e9;for(let m=0;m<8;m++){flip(m);fmt(m);const s=score();if(s<bs){bs=s;best=m}flip(m)}
+  flip(best);fmt(best);
+  let d='';for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(M[y][x])d+=`M${x+4} ${y+4}h1v1h-1z`;
+  return`<svg viewBox="0 0 ${N+8} ${N+8}" shape-rendering="crispEdges" role="img" aria-label="Código QR de sincronização"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`}
+window.qrSvg=qrSvg;
+
 /* ---------- sync between devices (Supabase, keyed by a secret code) ---------- */
 const SB='https://pncoxugupmlcxlrtykrk.supabase.co',SK='sb_publishable_8t-66ZCNLYrTD7Mgqk1ZMA_TWoQ3zvH';
 const AL='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -417,31 +463,45 @@ function queueSync(){if(!sc)return;clearTimeout(sq);sq=setTimeout(sync,1200)}
 const hm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
 function sText(){return sst==='off'?'Sincronização desligada':sst==='busy'?'A sincronizar…':sst==='ok'?'Sincronizado às '+hm(slast):'Sem ligação. Tenta de novo quando tiveres internet.'}
 function setS(s){sst=s;const b=$('#syncb');b.dataset.s=s;b.setAttribute('aria-label','Sincronizar: '+sText());$('#sline').textContent=sc?sText():'';const m=$('#smeta');if(m)m.textContent=sText()}
-function sRender(){const B=$('#sbody');
+const canScan=isApp&&!!Android.scanQr;
+const syncUrl=c=>'https://tjam87.github.io/agenda-app/#sync='+c;
+function sRender(pre){const B=$('#sbody');
   if(!sc){B.innerHTML=`<p>Liga o telemóvel e o computador à mesma agenda: as tarefas ficam iguais nos dois.</p>
-    <button type="button" class="sbtn" data-sy="new">Criar código de sincronização</button>
-    <p class="sor">Já criaste um código noutro aparelho? Escreve-o aqui:</p>
-    <div class="srow"><input id="scode" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código de sincronização"><button type="button" data-sy="join">Ligar</button></div>`;return}
-  B.innerHTML=`<p>Este aparelho está ligado. No outro aparelho, toca na nuvem e escreve este código:</p>
+    ${canScan?`<button type="button" class="sbtn" data-sy="scan">Ler código QR do outro aparelho</button><p class="sor">Ainda não tens código? Cria um aqui e lê-o no outro aparelho:</p><button type="button" class="sbtn alt" data-sy="new">Criar código de sincronização</button>`
+      :`<button type="button" class="sbtn" data-sy="new">Criar código de sincronização</button>`}
+    <p class="sor">Ou escreve o código do outro aparelho:</p>
+    <div class="srow"><input id="scode" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código de sincronização" value="${esc(pre||'')}"><button type="button" data-sy="join">Ligar</button></div>`;return}
+  B.innerHTML=`<p>Este aparelho está ligado. No telemóvel, toca na nuvem e em <b>Ler código QR</b>, ou aponta a câmara para aqui. Também podes escrever o código.</p>
+    <div class="qr">${qrSvg(syncUrl(sc.code))}</div>
     <div class="srow"><input id="scur" readonly value="${fmtCode(sc.code)}" aria-label="O teu código"><button type="button" data-sy="copy">Copiar</button></div>
     <p id="smeta">${esc(sText())}</p>
     <p>Guarda este código num sítio seguro: quem o tiver vê as tuas tarefas.</p>
     <button type="button" class="sdel" data-sy="off">Desligar este aparelho</button>`}
-$('#syncb').addEventListener('click',()=>{sRender();const d=$('#sdlg');try{d.showModal()}catch(e){d.setAttribute('open','')}});
+function openSync(pre){sRender(pre);const d=$('#sdlg');if(!d.open){try{d.showModal()}catch(e){d.setAttribute('open','')}}}
+$('#syncb').addEventListener('click',()=>openSync());
 $('#sx').addEventListener('click',()=>$('#sdlg').close());
+const codeOf=t=>{const m=String(t||'').match(/sync=([A-Za-z0-9-]+)/);return(m?m[1]:String(t||'')).toUpperCase().replace(/[^A-Z0-9]/g,'')};
+async function join(c,b){if(c.length!==16){toast('O código tem 16 letras e números.');return}
+  const reset=()=>{if(b){b.disabled=false;b.textContent='Ligar'}};if(b){b.disabled=true;b.textContent='…'}
+  let r;try{r=await rpc('agenda_get',{p_code:c})}catch(err){reset();toast('Sem ligação à internet. Tenta outra vez.');return}
+  if(!r){reset();toast('Código não encontrado. Confirma as letras.');return}
+  if(tasks.every(k=>k.ex)){tasks=[];persist();snap=new Map()}
+  sc={code:c};store.set('sync',sc);sRender();await sync();toast(sst==='ok'?'Ligado. As tarefas estão juntas.':'Ligado. Sincroniza quando houver internet.')}
+window.onQr=text=>{if(!text)return;const c=/sync=|^\s*[A-Za-z0-9]{4}(-?[A-Za-z0-9]{4}){3}\s*$/.test(text)?codeOf(text):'';if(c.length!==16){toast('Este código QR não é da Agenda.');return}if(sc){toast(sc.code===c?'Este aparelho já está ligado a esse código.':'Desliga primeiro este aparelho para usar outro código.');return}openSync(fmtCode(c));join(c,$('[data-sy=join]'))};
+window.onQrError=()=>toast('Não foi possível abrir o leitor de QR. Escreve o código à mão.');
 $('#sbody').addEventListener('click',async e=>{const b=e.target.closest('[data-sy]');if(!b)return;const a=b.dataset.sy;
   if(a==='new'){sc={code:newCode()};store.set('sync',sc);sRender();await sync();if(sst==='err')toast('Sem ligação. O código fica guardado e sincroniza quando houver internet.')}
-  else if(a==='join'){const c=$('#scode').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==16){toast('O código tem 16 letras e números.');return}
-    b.disabled=true;b.textContent='…';let r;try{r=await rpc('agenda_get',{p_code:c})}catch(err){b.disabled=false;b.textContent='Ligar';toast('Sem ligação à internet. Tenta outra vez.');return}
-    if(!r){b.disabled=false;b.textContent='Ligar';toast('Código não encontrado. Confirma as letras.');return}
-    if(tasks.every(k=>k.ex)){tasks=[];persist();snap=new Map()}
-    sc={code:c};store.set('sync',sc);sRender();await sync();toast('Ligado. As tarefas estão juntas.')}
+  else if(a==='scan'){try{Android.scanQr()}catch(err){onQrError()}}
+  else if(a==='join')join(codeOf($('#scode').value),b)
   else if(a==='copy'){const i=$('#scur');let ok=false;try{await navigator.clipboard.writeText(i.value);ok=true}catch(err){try{i.select();ok=document.execCommand('copy')}catch(e2){}}toast(ok?'Código copiado':'Seleciona o código e copia-o à mão.')}
   else if(a==='off'){sc=null;store.set('sync',null);setS('off');sRender();toast('Este aparelho deixou de sincronizar. As tarefas ficam cá.')}});
 setInterval(()=>{if(sc&&!document.hidden)sync()},60000);
 window.addEventListener('online',()=>sync());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 setS(sst);
+/* opened from the QR with a phone camera: offer to join that code */
+if(/sync=/.test(location.hash)){const c=codeOf(location.hash);try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  if(c.length===16&&(!sc||sc.code!==c)){if(sc)toast('Este aparelho já está ligado a outro código.');else setTimeout(()=>openSync(fmtCode(c)),50)}}
 
 render();syncAlarms();tick();checkUpdate();sync();
 }
