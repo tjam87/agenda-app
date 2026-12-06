@@ -31,6 +31,7 @@ h1{margin:0;font-size:34px;line-height:1.05;letter-spacing:-.02em;font-weight:80
 .upd button:disabled{opacity:.7}
 .ver{font-size:13px;color:var(--soft);text-align:center;margin:28px 0 0}
 @media(max-width:420px){.today{display:none}}
+.ver button{border:1px solid var(--line);background:none;border-radius:8px;min-height:34px;padding:0 10px;font-size:13px;color:var(--ink);margin-left:6px}
 .sy{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--paper);display:grid;place-items:center;position:relative;padding:0}
 .sy svg{width:21px;height:21px}
 .sy i{position:absolute;right:4px;bottom:5px;width:11px;height:11px;border-radius:50%;background:var(--soft);border:2px solid var(--paper)}
@@ -146,7 +147,8 @@ dialog h2{margin:0 0 12px;font-size:22px}
 </nav>
 
 <main id="main"></main>
-<p class="ver" id="sline"></p>
+<p class="ver" id="pline"></p>
+<p class="ver" id="sline" style="margin-top:6px"></p>
 <p class="ver" id="ver" style="margin-top:4px"></p>
 
 <dialog id="sdlg">
@@ -190,7 +192,7 @@ const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const DS=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
-const CATS={pessoal:['Pessoal','#3b6fe0'],trabalho:['Trabalho','#7a4fd6'],saude:['Saúde','#e8432a'],casa:['Casa','#1f8a5b'],compras:['Compras','#d98a00']};
+const CATS={pessoal:['Pessoal','#3b6fe0'],trabalho:['Trabalho','#7a4fd6'],saude:['Saúde','#e8432a'],casa:['Casa','#1f8a5b'],compras:['Compras','#d98a00'],futebol:['Futebol','#1f5bd8']};
 const REP={n:'',d:'todos os dias',w:'todas as semanas',m:'todos os meses',y:'todos os anos'};
 const RL={0:'à hora',5:'5 min antes',15:'15 min antes',30:'30 min antes',60:'1 h antes',120:'2 h antes',1440:'1 dia antes'};
 const isApp=!!window.Android;
@@ -323,7 +325,7 @@ function vAno(){let h=`<div class="bar"><button class="nb" data-yy="-1" aria-lab
 function exNote(){return tasks.some(k=>k.ex)?`<div class="note">As tarefas marcadas ao abrir são exemplos.<button data-clearex>Apagar exemplos</button></div>`:''}
 function render(){const n=new Date();$('#today').textContent=DS[n.getDay()]+', '+n.getDate()+' '+MES[n.getMonth()];
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===view));
-  $('#main').innerHTML=view==='dia'?vDia():view==='ano'?vAno():vMes();
+  $('#main').innerHTML=view==='dia'?vDia():view==='ano'?vAno():vMes();if(window.pRender)pRender();
   const sr=$('#srch');if(sr){sr.addEventListener('input',()=>{search=sr.value;const p=sr.selectionStart;render();const s2=$('#srch');s2.focus();s2.setSelectionRange(p,p)})}}
 
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;view=b.dataset.v;store.set('view',view);render()});
@@ -503,7 +505,28 @@ setS(sst);
 if(/sync=/.test(location.hash)){const c=codeOf(location.hash);try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
   if(c.length===16&&(!sc||sc.code!==c)){if(sc)toast('Este aparelho já está ligado a outro código.');else setTimeout(()=>openSync(fmtCode(c)),50)}}
 
-render();syncAlarms();tick();checkUpdate();sync();
+/* ---------- FC Porto games (file refreshed by GitHub every 6 h from the fixtur.es calendar) ---------- */
+const PORTO='https://tjam87.github.io/agenda-app/porto.json';
+let porto=store.get('porto',true);
+async function portoSync(force){if(!porto)return;if(!force&&Date.now()-store.get('portoAt',0)<6*36e5)return;
+  let j;try{const r=await fetch(PORTO+'?h='+Math.floor(Date.now()/36e5),{cache:'no-store'});if(!r.ok)return;j=await r.json()}catch(e){return}
+  if(!porto||!j||!Array.isArray(j.games)||j.games.length<3)return;store.set('portoAt',Date.now());
+  const today=T(),ids=new Set(j.games.map(g=>g.id));let ch=0;
+  for(const g of j.games){if(gone[g.id])continue;const t=g.t+' · '+g.comp,k=tasks.find(x=>x.id===g.id);
+    if(!k){tasks.push({id:g.id,t,d:g.d,h:g.h,r:g.h?60:-1,p:'n',c:'futebol',done:[],fx:1});ch++}
+    else if(k.fx&&(k.d!==g.d||k.h!==g.h||k.t!==t)){if(!k.h&&g.h&&k.r<0)k.r=60;Object.assign(k,{t,d:g.d,h:g.h});if(!k.h)k.r=-1;ch++}}
+  for(const k of[...tasks])if(k.fx&&k.d>today&&!ids.has(k.id)&&!k.done.length){tasks.splice(tasks.indexOf(k),1);ch++}
+  if(ch)save();pRender()}
+function pRender(){const n=tasks.filter(k=>k.fx&&k.d>=T()).length;
+  $('#pline').innerHTML=porto?`⚽ Jogos do FC Porto na agenda${n?' ('+n+' próximos)':''}<button type="button" data-po>Retirar</button>`:`⚽ Jogos do FC Porto<button type="button" data-po>Adicionar à agenda</button>`}
+$('#pline').addEventListener('click',e=>{if(!e.target.closest('[data-po]'))return;
+  if(porto){porto=false;store.set('porto',false);const today=T();tasks=tasks.filter(k=>!(k.fx&&k.d>=today&&!k.done.length));save();pRender();toast('Jogos do FC Porto retirados da agenda.')}
+  else{porto=true;store.set('porto',true);for(const id in gone)if(id.startsWith('fcp-'))delete gone[id];persist();pRender();toast('A adicionar os jogos do FC Porto…');portoSync(true).then(()=>{if(!tasks.some(k=>k.fx))toast('Sem ligação. Os jogos entram quando houver internet.')})}});
+window.pRender=pRender;pRender();
+setInterval(()=>{if(!document.hidden)portoSync()},10*6e4);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)portoSync()});
+
+render();syncAlarms();tick();checkUpdate();sync();portoSync();
 }
 </script>
 </body>
