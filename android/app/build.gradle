@@ -1,0 +1,49 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'pt.agenda.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'pt.agenda.app'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        // Fixed key kept beside the project so every new APK installs over the old one
+        // (a different key would force uninstalling, which erases the tasks).
+        agenda {
+            storeFile file('../agenda.keystore')
+            storePassword 'agenda-local'
+            keyAlias 'agenda'
+            keyPassword 'agenda-local'
+        }
+    }
+
+    buildTypes {
+        debug { signingConfig signingConfigs.agenda }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.agenda
+        }
+    }
+
+    sourceSets {
+        main { assets.srcDirs = ['../../www'] }
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
