@@ -3,7 +3,7 @@
     <style name="Theme.Agenda" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:statusBarColor">#16213A</item>
         <item name="android:navigationBarColor">#16213A</item>
-        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:windowBackground">@color/night_bg</item>
         <item name="android:colorAccent">#E8432A</item>
     </style>
 </resources>
