@@ -71,7 +71,7 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink);box-shadow:
 .tb{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:14px}
 .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
 .wd{font-size:13px;color:var(--soft);text-align:center;padding:2px 0}
-.cell{min-height:64px;border:0;border-radius:10px;background:var(--paper);padding:4px;text-align:left;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.cell{position:relative;min-height:64px;border:0;border-radius:10px;background:var(--paper);padding:4px;text-align:left;display:flex;flex-direction:column;gap:2px;overflow:hidden}
 .cell.out{opacity:.35}
 .cell b{font-size:14px;width:26px;height:26px;display:grid;place-items:center;border-radius:50%}
 .cell.td b{background:var(--red);color:#fff}
@@ -84,11 +84,13 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink);box-shadow:
 .mm h3{margin:0 0 4px;font-size:15px;text-transform:capitalize}
 .mm h3 button{border:0;background:none;padding:0;font-weight:700}
 .mg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
-.mg button{aspect-ratio:1;border:0;border-radius:4px;font-size:10px;padding:0;background:var(--paper);color:var(--soft)}
+.mg button{position:relative;aspect-ratio:1;border:0;border-radius:4px;font-size:10px;padding:0;background:var(--paper);color:var(--soft)}
 .mg button.l1{background:color-mix(in srgb,var(--yel) 45%,var(--paper));color:var(--ink)}
 .mg button.l2{background:var(--yel);color:#16213a}
 .mg button.l3{background:var(--red);color:#fff}
 .mg button.td{outline:2px solid var(--ink)}
+.cell .ic{position:absolute;top:3px;right:4px;font-size:12px;font-style:normal;line-height:1;letter-spacing:-1px;pointer-events:none}
+.mg button .ic{position:absolute;z-index:1;top:-5px;right:-5px;font-size:10px;font-style:normal;line-height:1;letter-spacing:-2px;pointer-events:none}
 .legend{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--soft);margin-top:12px;flex-wrap:wrap}
 .legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:4px}
 .day h3{margin:18px 0 6px;font-size:15px;color:var(--soft);font-weight:600}
@@ -148,6 +150,7 @@ dialog h2{margin:0 0 12px;font-size:22px}
 
 <main id="main"></main>
 <p class="ver" id="pline"></p>
+<p class="ver" id="fline" style="margin-top:6px"></p>
 <p class="ver" id="hline" style="margin-top:6px"></p>
 <p class="ver" id="sline" style="margin-top:6px"></p>
 <p class="ver" id="ver" style="margin-top:4px"></p>
@@ -193,7 +196,8 @@ const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const DS=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
-const CATS={pessoal:['Pessoal','#3b6fe0'],trabalho:['Trabalho','#7a4fd6'],saude:['Saúde','#e8432a'],casa:['Casa','#1f8a5b'],compras:['Compras','#d98a00'],futebol:['Futebol','#1f5bd8'],feriado:['Feriado','#0d9488']};
+const CATS={pessoal:['Pessoal','#3b6fe0'],trabalho:['Trabalho','#7a4fd6'],saude:['Saúde','#e8432a'],casa:['Casa','#1f8a5b'],compras:['Compras','#d98a00'],futebol:['Futebol','#1f5bd8'],feriado:['Feriado','#0d9488'],f1:['Fórmula 1','#e10600']};
+const icons=L=>(L.some(k=>k.fx||k.c==='futebol')?'⚽':'')+(L.some(k=>k.f1||k.c==='f1')?'🏁':'');
 const REP={n:'',d:'todos os dias',w:'todas as semanas',m:'todos os meses',y:'todos os anos'};
 const RL={0:'à hora',5:'5 min antes',15:'15 min antes',30:'30 min antes',60:'1 h antes',120:'2 h antes',1440:'1 dia antes'};
 const isApp=!!window.Android;
@@ -218,7 +222,7 @@ function occurs(k,s){if(s<k.d)return false;if(k.p==='n')return s===k.d;if(k.p===
   if(k.p==='w')return a.getDay()===b.getDay();if(k.p==='m')return a.getDate()===b.getDate();return a.getDate()===b.getDate()&&a.getMonth()===b.getMonth()}
 const isDone=(k,s)=>k.done.includes(s);
 const on=s=>tasks.filter(k=>occurs(k,s)).sort((a,b)=>(a.hol?'':a.h||'99').localeCompare(b.hol?'':b.h||'99'));
-const overdue=()=>tasks.filter(k=>k.p==='n'&&!k.hol&&!k.fx&&k.d<T()&&!isDone(k,k.d)).sort((a,b)=>a.d.localeCompare(b.d));
+const overdue=()=>tasks.filter(k=>k.p==='n'&&!k.hol&&!k.fx&&!k.f1&&k.d<T()&&!isDone(k,k.d)).sort((a,b)=>a.d.localeCompare(b.d));
 /* change tracking for sync: every edited task gets u=time, every deleted id a tombstone in gone */
 let gone=store.get('gone',{});
 const st=o=>JSON.stringify(o,Object.keys(o).sort());
@@ -297,7 +301,7 @@ mic.addEventListener('click',()=>{
 
 /* ---------- rendering ---------- */
 function fmtDay(s){const t=T();if(s===t)return'hoje';if(s===ymd(add(pd(t),1)))return'amanhã';if(s===ymd(add(pd(t),-1)))return'ontem';const d=pd(s);return DS[d.getDay()]+', '+d.getDate()+' '+MES[d.getMonth()].slice(0,3)}
-function item(k,s,late){const c=CATS[k.c]||CATS.pessoal,dn=isDone(k,s);const meta=[c[0]];if(late)meta.unshift(fmtDay(s));if(k.fx&&k.h&&awayFromPT)meta.push('hora de Portugal');if(k.r>=0&&k.h)meta.push('lembrete '+RL[k.r]);if(k.p!=='n')meta.push(REP[k.p]);
+function item(k,s,late){const c=CATS[k.c]||CATS.pessoal,dn=isDone(k,s);const meta=[c[0]];if(late)meta.unshift(fmtDay(s));if((k.fx||k.f1)&&k.h&&awayFromPT)meta.push('hora de Portugal');if(k.r>=0&&k.h)meta.push('lembrete '+RL[k.r]);if(k.p!=='n')meta.push(REP[k.p]);
   return`<li class="task${dn?' dn':''}${late?' late':''}" style="--c:${c[1]}"><button class="ck" data-ck="${esc(k.id)}" data-s="${s}" aria-label="${dn?'Desmarcar':'Concluir'}"><span>${dn?'✓':''}</span></button><button class="tx" data-ed="${esc(k.id)}"><span class="tt">${esc(k.t)}</span><span class="meta">${esc(meta.join(' · '))}</span></button><span class="hr">${esc(k.h||'')}</span></li>`}
 function dayList(s){const L=on(s);let h='';
   if(s===T()){const o=overdue();if(o.length)h+=`<h3>Atrasadas</h3><ul class="list">${o.map(k=>item(k,k.d,1)).join('')}</ul>`}
@@ -315,14 +319,14 @@ function vMes(){const y=cur.getFullYear(),mo=cur.getMonth(),st=add(cur,-((cur.ge
   let h=`<div class="bar"><button class="nb" data-mm="-1" aria-label="Mês anterior">‹</button><h2>${MES[mo]} ${y}</h2><button class="tb" data-today>Hoje</button><button class="nb" data-mm="1" aria-label="Mês seguinte">›</button></div><div class="grid">`;
   h+=['seg','ter','qua','qui','sex','sáb','dom'].map(w=>`<div class="wd">${w}</div>`).join('');
   for(let i=0;i<42;i++){const d=add(st,i),s=ymd(d);if(i===35&&d.getMonth()!==mo)break;const L=on(s);
-    h+=`<button class="cell${d.getMonth()!==mo?' out':''}${s===T()?' td':''}${s===sel?' sel':''}" data-day="${s}" aria-label="${d.getDate()} ${MES[d.getMonth()]}, ${L.length} tarefas"><b>${d.getDate()}</b>${L.slice(0,3).map(k=>`<span class="pill${isDone(k,s)?' dn':''}" style="--c:${(CATS[k.c]||CATS.pessoal)[1]}">${esc(k.t)}</span>`).join('')}${L.length>3?`<span class="more">+${L.length-3}</span>`:''}</button>`}
+    h+=`<button class="cell${d.getMonth()!==mo?' out':''}${s===T()?' td':''}${s===sel?' sel':''}" data-day="${s}" aria-label="${d.getDate()} ${MES[d.getMonth()]}, ${L.length} tarefas"><b>${d.getDate()}</b>${(ic=>ic?`<i class="ic" aria-hidden="true">${ic}</i>`:'')(icons(L))}${L.slice(0,3).map(k=>`<span class="pill${isDone(k,s)?' dn':''}" style="--c:${(CATS[k.c]||CATS.pessoal)[1]}">${esc(k.t)}</span>`).join('')}${L.length>3?`<span class="more">+${L.length-3}</span>`:''}</button>`}
   return h+`</div><div class="day">${dayList(sel)}</div>`+exNote()}
 function vAno(){let h=`<div class="bar"><button class="nb" data-yy="-1" aria-label="Ano anterior">‹</button><h2>${yr}</h2><button class="nb" data-yy="1" aria-label="Ano seguinte">›</button></div><div class="year">`;let tot=0;
   for(let mo=0;mo<12;mo++){const f=new Date(yr,mo,1),off=(f.getDay()+6)%7,nd=new Date(yr,mo+1,0).getDate();let g='';
     for(let i=0;i<off;i++)g+='<span></span>';
-    for(let dd=1;dd<=nd;dd++){const s=yr+'-'+pad(mo+1)+'-'+pad(dd),c=on(s).length;tot+=c;g+=`<button class="${c>=4?'l3':c>=2?'l2':c?'l1':''}${s===T()?' td':''}" data-goday="${s}" aria-label="${dd} ${MES[mo]}: ${c} tarefas">${dd}</button>`}
+    for(let dd=1;dd<=nd;dd++){const s=yr+'-'+pad(mo+1)+'-'+pad(dd),D=on(s),c=D.length,ic=icons(D);tot+=c;g+=`<button class="${c>=4?'l3':c>=2?'l2':c?'l1':''}${s===T()?' td':''}" data-goday="${s}" aria-label="${dd} ${MES[mo]}: ${c} tarefas">${dd}${ic?`<i class="ic" aria-hidden="true">${ic}</i>`:''}</button>`}
     h+=`<div class="mm"><h3><button data-gomes="${mo}">${MES[mo]}</button></h3><div class="mg">${g}</div></div>`}
-  return h+`</div><div class="legend"><span><i style="background:var(--paper)"></i>livre</span><span><i style="background:color-mix(in srgb,var(--yel) 45%,var(--paper))"></i>1</span><span><i style="background:var(--yel)"></i>2–3</span><span><i style="background:var(--red)"></i>4 ou mais</span><span>· ${tot} tarefas em ${yr}</span></div>`}
+  return h+`</div><div class="legend"><span><i style="background:var(--paper)"></i>livre</span><span><i style="background:color-mix(in srgb,var(--yel) 45%,var(--paper))"></i>1</span><span><i style="background:var(--yel)"></i>2–3</span><span><i style="background:var(--red)"></i>4 ou mais</span><span>⚽ FC Porto</span><span>🏁 Fórmula 1</span><span>· ${tot} tarefas em ${yr}</span></div>`}
 function exNote(){return tasks.some(k=>k.ex)?`<div class="note">As tarefas marcadas ao abrir são exemplos.<button data-clearex>Apagar exemplos</button></div>`:''}
 function render(){const n=new Date();$('#today').textContent=DS[n.getDay()]+', '+n.getDate()+' '+MES[n.getMonth()];
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===view));
@@ -366,7 +370,7 @@ function lisbonAt(s,H,M){const[y,mo,d]=s.split('-').map(Number),want=Date.UTC(y,
   let t=want;for(let i=0;i<3;i++){const p={};for(const x of LISF.formatToParts(new Date(t)))p[x.type]=+x.value;t+=want-Date.UTC(p.year,p.month-1,p.day,p.hour%24,p.minute)}return t}
 const awayFromPT=(()=>{try{const z=Intl.DateTimeFormat().resolvedOptions().timeZone;return!!z&&z!=='Europe/Lisbon'&&z!=='Atlantic/Madeira'}catch(e){return false}})();
 function alarmsAhead(days){const out=[],now=Date.now(),t=pd(T());
-  for(let i=-1;i<=days&&out.length<400;i++){const s=ymd(add(t,i));for(const k of on(s)){if(!k.h||k.r<0||isDone(k,s))continue;const[H,M]=k.h.split(':').map(Number),d=pd(s);d.setHours(H,M,0,0);const at=(k.fx?lisbonAt(s,H,M):d.getTime())-k.r*6e4;
+  for(let i=-1;i<=days&&out.length<400;i++){const s=ymd(add(t,i));for(const k of on(s)){if(!k.h||k.r<0||isDone(k,s))continue;const[H,M]=k.h.split(':').map(Number),d=pd(s);d.setHours(H,M,0,0);const at=(k.fx||k.f1?lisbonAt(s,H,M):d.getTime())-k.r*6e4;
     if(at>now-6e4)out.push({id:hash(k.id+s),at,title:k.t,body:(s===T()?'Hoje':fmtDay(s).replace(/^./,c=>c.toUpperCase()))+' às '+k.h+(k.r?' · daqui a '+RL[k.r].replace(' antes',''):''),key:k.id+'|'+s})}}
   return out}
 function hash(s){let h=7;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)%2000000000}
@@ -511,23 +515,27 @@ setS(sst);
 if(/sync=/.test(location.hash)){const c=codeOf(location.hash);try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
   if(c.length===16&&(!sc||sc.code!==c)){if(sc)toast('Este aparelho já está ligado a outro código.');else setTimeout(()=>openSync(fmtCode(c)),50)}}
 
-/* ---------- FC Porto games (file refreshed by GitHub every 6 h from the fixtur.es calendar) ---------- */
-const PORTO='https://tjam87.github.io/agenda-app/porto.json';
-let porto=store.get('porto',true);
-async function portoSync(force){if(!porto)return;if(!force&&Date.now()-store.get('portoAt',0)<6*36e5)return;
-  let j;try{const r=await fetch(PORTO+'?h='+Math.floor(Date.now()/36e5),{cache:'no-store'});if(!r.ok)return;j=await r.json()}catch(e){return}
-  if(!porto||!j||!Array.isArray(j.games)||j.games.length<3)return;store.set('portoAt',Date.now());
+/* ---------- calendars refreshed by GitHub every 6 h: FC Porto (fixtur.es) and Formula 1 (sportstimes/f1) ---------- */
+const FEEDS={
+  porto:{url:'https://tjam87.github.io/agenda-app/porto.json',flag:'fx',cat:'futebol',pre:'fcp-',el:'#pline',icon:'⚽',name:'Jogos do FC Porto',what:'jogos próximos',
+    title:g=>g.t+' · '+g.comp,rem:()=>60,on:store.get('porto',true)},
+  f1:{url:'https://tjam87.github.io/agenda-app/f1.json',flag:'f1',cat:'f1',pre:'f1-',el:'#fline',icon:'🏁',name:'Fórmula 1',what:'sessões próximas',
+    title:g=>g.t,rem:g=>g.main?60:15,on:store.get('f1',true)}};
+async function feedSync(key,force){const F=FEEDS[key];if(!F.on)return;if(!force&&Date.now()-store.get(key+'At',0)<6*36e5)return;
+  let j;try{const r=await fetch(F.url+'?h='+Math.floor(Date.now()/36e5),{cache:'no-store'});if(!r.ok)return;j=await r.json()}catch(e){return}
+  if(!F.on||!j||!Array.isArray(j.games)||j.games.length<3)return;store.set(key+'At',Date.now());
   const today=T(),ids=new Set(j.games.map(g=>g.id));let ch=0;
-  for(const g of j.games){if(gone[g.id])continue;const t=g.t+' · '+g.comp,k=tasks.find(x=>x.id===g.id);
-    if(!k){tasks.push({id:g.id,t,d:g.d,h:g.h,r:g.h?60:-1,p:'n',c:'futebol',done:[],fx:1});ch++}
-    else if(k.fx&&(k.d!==g.d||k.h!==g.h||k.t!==t)){if(!k.h&&g.h&&k.r<0)k.r=60;Object.assign(k,{t,d:g.d,h:g.h});if(!k.h)k.r=-1;ch++}}
-  for(const k of[...tasks])if(k.fx&&k.d>today&&!ids.has(k.id)&&!k.done.length){tasks.splice(tasks.indexOf(k),1);ch++}
-  if(ch)save();pRender()}
-function pRender(){const n=tasks.filter(k=>k.fx&&k.d>=T()).length;
-  $('#pline').innerHTML=porto?`⚽ Jogos do FC Porto na agenda${n?' ('+n+' próximos)':''}<button type="button" data-po>Retirar</button>`:`⚽ Jogos do FC Porto<button type="button" data-po>Adicionar à agenda</button>`}
-$('#pline').addEventListener('click',e=>{if(!e.target.closest('[data-po]'))return;
-  if(porto){porto=false;store.set('porto',false);const today=T();tasks=tasks.filter(k=>!(k.fx&&k.d>=today&&!k.done.length));save();pRender();toast('Jogos do FC Porto retirados da agenda.')}
-  else{porto=true;store.set('porto',true);for(const id in gone)if(id.startsWith('fcp-'))delete gone[id];persist();pRender();toast('A adicionar os jogos do FC Porto…');portoSync(true).then(()=>{if(!tasks.some(k=>k.fx))toast('Sem ligação. Os jogos entram quando houver internet.')})}});
+  for(const g of j.games){if(gone[g.id])continue;const t=F.title(g),k=tasks.find(x=>x.id===g.id);
+    if(!k){tasks.push({id:g.id,t,d:g.d,h:g.h,r:g.h?F.rem(g):-1,p:'n',c:F.cat,done:[],[F.flag]:1});ch++}
+    else if(k[F.flag]&&(k.d!==g.d||k.h!==g.h||k.t!==t)){if(!k.h&&g.h&&k.r<0)k.r=F.rem(g);Object.assign(k,{t,d:g.d,h:g.h});if(!k.h)k.r=-1;ch++}}
+  for(const k of[...tasks])if(k[F.flag]&&k.d>today&&!ids.has(k.id)&&!k.done.length){tasks.splice(tasks.indexOf(k),1);ch++}
+  if(ch)save();fRender()}
+const feedsSync=force=>Promise.all(Object.keys(FEEDS).map(k=>feedSync(k,force)));
+function fRender(){for(const[key,F]of Object.entries(FEEDS)){const n=tasks.filter(k=>k[F.flag]&&k.d>=T()).length;
+  $(F.el).innerHTML=F.on?`${F.icon} ${F.name} na agenda${n?' ('+n+' '+F.what+')':''}<button type="button" data-feed="${key}">Ocultar</button>`:`${F.icon} ${F.name}<button type="button" data-feed="${key}">Mostrar na agenda</button>`}}
+for(const[key,F]of Object.entries(FEEDS))$(F.el).addEventListener('click',e=>{if(!e.target.closest('[data-feed]'))return;
+  if(F.on){F.on=false;store.set(key,false);const today=T();tasks=tasks.filter(k=>!(k[F.flag]&&k.d>=today&&!k.done.length));save();fRender();toast(F.name+': ocultado da agenda.')}
+  else{F.on=true;store.set(key,true);for(const id in gone)if(id.startsWith(F.pre))delete gone[id];persist();fRender();toast(F.name+': a adicionar…');feedSync(key,true).then(()=>{if(!tasks.some(k=>k[F.flag]))toast('Sem ligação. Entra na agenda quando houver internet.')})}});
 /* ---------- Portuguese national holidays (computed here, this year and next) ---------- */
 let hol=store.get('hol',true);
 function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451);
@@ -545,12 +553,12 @@ function hRender(){const nx=tasks.filter(k=>k.hol&&k.d>=T()).sort((a,b)=>a.d.loc
 $('#hline').addEventListener('click',e=>{if(!e.target.closest('[data-ho]'))return;
   if(hol){hol=false;store.set('hol',false);tasks=tasks.filter(k=>!k.hol);save();toast('Feriados ocultados.')}
   else{hol=true;store.set('hol',true);for(const id in gone)if(id.startsWith('fer-'))delete gone[id];persist();holSync();render();toast('Feriados nacionais na agenda.')}});
-window.pRender=()=>{pRender();hRender()};pRender();hRender();holSync();
+window.pRender=()=>{fRender();hRender()};fRender();hRender();holSync();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)holSync()});
-setInterval(()=>{if(!document.hidden)portoSync()},10*6e4);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)portoSync()});
+setInterval(()=>{if(!document.hidden)feedsSync()},10*6e4);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)feedsSync()});
 
-render();syncAlarms();tick();checkUpdate();sync();portoSync();
+render();syncAlarms();tick();checkUpdate();sync();feedsSync();
 }
 </script>
 </body>
