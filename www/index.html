@@ -218,7 +218,7 @@ function occurs(k,s){if(s<k.d)return false;if(k.p==='n')return s===k.d;if(k.p===
   if(k.p==='w')return a.getDay()===b.getDay();if(k.p==='m')return a.getDate()===b.getDate();return a.getDate()===b.getDate()&&a.getMonth()===b.getMonth()}
 const isDone=(k,s)=>k.done.includes(s);
 const on=s=>tasks.filter(k=>occurs(k,s)).sort((a,b)=>(a.hol?'':a.h||'99').localeCompare(b.hol?'':b.h||'99'));
-const overdue=()=>tasks.filter(k=>k.p==='n'&&k.d<T()&&!isDone(k,k.d)).sort((a,b)=>a.d.localeCompare(b.d));
+const overdue=()=>tasks.filter(k=>k.p==='n'&&!k.hol&&!k.fx&&k.d<T()&&!isDone(k,k.d)).sort((a,b)=>a.d.localeCompare(b.d));
 /* change tracking for sync: every edited task gets u=time, every deleted id a tombstone in gone */
 let gone=store.get('gone',{});
 const st=o=>JSON.stringify(o,Object.keys(o).sort());
