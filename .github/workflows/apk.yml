@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     # Changes that only affect the website don't need a new APK (it would prompt an empty update).
-    paths-ignore: ['.github/porto.py', '.github/workflows/pages.yml', 'README.md', 'supabase.sql']
+    paths-ignore: ['.github/porto.py', '.github/f1.py', '.github/workflows/pages.yml', 'README.md', 'supabase.sql']
   workflow_dispatch: {}
 
 permissions:
