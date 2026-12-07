@@ -148,6 +148,7 @@ dialog h2{margin:0 0 12px;font-size:22px}
 
 <main id="main"></main>
 <p class="ver" id="pline"></p>
+<p class="ver" id="hline" style="margin-top:6px"></p>
 <p class="ver" id="sline" style="margin-top:6px"></p>
 <p class="ver" id="ver" style="margin-top:4px"></p>
 
@@ -192,7 +193,7 @@ const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const DS=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
-const CATS={pessoal:['Pessoal','#3b6fe0'],trabalho:['Trabalho','#7a4fd6'],saude:['Saúde','#e8432a'],casa:['Casa','#1f8a5b'],compras:['Compras','#d98a00'],futebol:['Futebol','#1f5bd8']};
+const CATS={pessoal:['Pessoal','#3b6fe0'],trabalho:['Trabalho','#7a4fd6'],saude:['Saúde','#e8432a'],casa:['Casa','#1f8a5b'],compras:['Compras','#d98a00'],futebol:['Futebol','#1f5bd8'],feriado:['Feriado','#0d9488']};
 const REP={n:'',d:'todos os dias',w:'todas as semanas',m:'todos os meses',y:'todos os anos'};
 const RL={0:'à hora',5:'5 min antes',15:'15 min antes',30:'30 min antes',60:'1 h antes',120:'2 h antes',1440:'1 dia antes'};
 const isApp=!!window.Android;
@@ -216,7 +217,7 @@ let view=store.get('view','mes'),sel=T(),cur=pd(T());cur.setDate(1);let yr=cur.g
 function occurs(k,s){if(s<k.d)return false;if(k.p==='n')return s===k.d;if(k.p==='d')return true;const a=pd(k.d),b=pd(s);
   if(k.p==='w')return a.getDay()===b.getDay();if(k.p==='m')return a.getDate()===b.getDate();return a.getDate()===b.getDate()&&a.getMonth()===b.getMonth()}
 const isDone=(k,s)=>k.done.includes(s);
-const on=s=>tasks.filter(k=>occurs(k,s)).sort((a,b)=>(a.h||'99').localeCompare(b.h||'99'));
+const on=s=>tasks.filter(k=>occurs(k,s)).sort((a,b)=>(a.hol?'':a.h||'99').localeCompare(b.hol?'':b.h||'99'));
 const overdue=()=>tasks.filter(k=>k.p==='n'&&k.d<T()&&!isDone(k,k.d)).sort((a,b)=>a.d.localeCompare(b.d));
 /* change tracking for sync: every edited task gets u=time, every deleted id a tombstone in gone */
 let gone=store.get('gone',{});
@@ -325,7 +326,7 @@ function vAno(){let h=`<div class="bar"><button class="nb" data-yy="-1" aria-lab
 function exNote(){return tasks.some(k=>k.ex)?`<div class="note">As tarefas marcadas ao abrir são exemplos.<button data-clearex>Apagar exemplos</button></div>`:''}
 function render(){const n=new Date();$('#today').textContent=DS[n.getDay()]+', '+n.getDate()+' '+MES[n.getMonth()];
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===view));
-  $('#main').innerHTML=view==='dia'?vDia():view==='ano'?vAno():vMes();if(window.pRender)pRender();
+  $('#main').innerHTML=view==='dia'?vDia():view==='ano'?vAno():vMes();if(window.pRender)window.pRender();
   const sr=$('#srch');if(sr){sr.addEventListener('input',()=>{search=sr.value;const p=sr.selectionStart;render();const s2=$('#srch');s2.focus();s2.setSelectionRange(p,p)})}}
 
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;view=b.dataset.v;store.set('view',view);render()});
@@ -527,7 +528,25 @@ function pRender(){const n=tasks.filter(k=>k.fx&&k.d>=T()).length;
 $('#pline').addEventListener('click',e=>{if(!e.target.closest('[data-po]'))return;
   if(porto){porto=false;store.set('porto',false);const today=T();tasks=tasks.filter(k=>!(k.fx&&k.d>=today&&!k.done.length));save();pRender();toast('Jogos do FC Porto retirados da agenda.')}
   else{porto=true;store.set('porto',true);for(const id in gone)if(id.startsWith('fcp-'))delete gone[id];persist();pRender();toast('A adicionar os jogos do FC Porto…');portoSync(true).then(()=>{if(!tasks.some(k=>k.fx))toast('Sem ligação. Os jogos entram quando houver internet.')})}});
-window.pRender=pRender;pRender();
+/* ---------- Portuguese national holidays (computed here, this year and next) ---------- */
+let hol=store.get('hol',true);
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451);
+  return new Date(y,Math.floor((h+l-7*m+114)/31)-1,(h+l-7*m+114)%31+1)}
+function holidays(y){const E=easter(y),f=(m,d,t)=>[ymd(new Date(y,m-1,d)),t];
+  return[f(1,1,'Ano Novo'),[ymd(add(E,-2)),'Sexta-feira Santa'],[ymd(E),'Páscoa'],f(4,25,'Dia da Liberdade'),f(5,1,'Dia do Trabalhador'),[ymd(add(E,60)),'Corpo de Deus'],
+    f(6,10,'Dia de Portugal'),f(8,15,'Assunção de Nossa Senhora'),f(10,5,'Implantação da República'),f(11,1,'Dia de Todos os Santos'),f(12,1,'Restauração da Independência'),
+    f(12,8,'Imaculada Conceição'),f(12,25,'Natal')]}
+function holSync(){if(!hol)return;const y=new Date().getFullYear();let ch=0;
+  for(const[d,name]of[...holidays(y),...holidays(y+1)]){const id='fer-'+d;if(gone[id]||tasks.some(k=>k.id===id))continue;
+    tasks.push({id,t:'🇵🇹 Feriado: '+name,d,h:'',r:-1,p:'n',c:'feriado',done:[],hol:1});ch++}
+  if(ch)save()}
+function hRender(){const nx=tasks.filter(k=>k.hol&&k.d>=T()).sort((a,b)=>a.d.localeCompare(b.d))[0];
+  $('#hline').innerHTML=hol?`🇵🇹 Feriados nacionais na agenda${nx?' (próximo: '+esc(fmtDay(nx.d))+', '+esc(nx.t.replace(/^.*Feriado: /,''))+')':''}<button type="button" data-ho>Ocultar</button>`:`🇵🇹 Feriados nacionais<button type="button" data-ho>Mostrar na agenda</button>`}
+$('#hline').addEventListener('click',e=>{if(!e.target.closest('[data-ho]'))return;
+  if(hol){hol=false;store.set('hol',false);tasks=tasks.filter(k=>!k.hol);save();toast('Feriados ocultados.')}
+  else{hol=true;store.set('hol',true);for(const id in gone)if(id.startsWith('fer-'))delete gone[id];persist();holSync();render();toast('Feriados nacionais na agenda.')}});
+window.pRender=()=>{pRender();hRender()};pRender();hRender();holSync();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)holSync()});
 setInterval(()=>{if(!document.hidden)portoSync()},10*6e4);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)portoSync()});
 
