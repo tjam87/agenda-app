@@ -3,7 +3,7 @@ name: Publish web version
 on:
   push:
     branches: [main]
-    paths: ['www/**', '.github/workflows/pages.yml', '.github/porto.py']
+    paths: ['www/**', '.github/workflows/pages.yml', '.github/porto.py', '.github/f1.py']
   # Every 6 hours, so the FC Porto games (dates and kick-off times) stay current.
   schedule:
     - cron: '17 */6 * * *'
@@ -29,6 +29,9 @@ jobs:
       - name: FC Porto games
         continue-on-error: true
         run: python3 .github/porto.py www/porto.json
+      - name: Formula 1 sessions
+        continue-on-error: true
+        run: python3 .github/f1.py www/f1.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
